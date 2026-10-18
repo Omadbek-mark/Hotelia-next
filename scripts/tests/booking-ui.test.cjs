@@ -99,12 +99,15 @@ const enriched = (value) => ({
 	hotelData: { __typename: 'BookingHotelData', ...hotel, hotelAddress: 'Courtyard street', hotelImages: [] },
 	roomData: { __typename: 'BookingRoomData', _id: roomId, roomName: room.roomName, roomType: 'SUITE', roomImages: [] },
 });
+let bookingAnalyticsEvents = [];
+window.addEventListener('hotelia:booking-analytics', event => bookingAnalyticsEvents.push(event.detail));
 let root, client, host;
 afterEach(async () => {
 	if (root) await act(async () => root.unmount());
 	client?.stop();
 	host?.remove();
 	userVar({ ...anonymousUser });
+    bookingAnalyticsEvents = [];
 });
 async function mount(
 	component,
@@ -311,6 +314,7 @@ test('booking UI blocks double click and shows authoritative server total and st
 	});
 	await settle();
 	assert.equal(operations.length, 1);
+    assert.deepEqual(bookingAnalyticsEvents, ['booking_review_opened', 'booking_request_started', 'booking_request_succeeded']);
 	const input = operations[0].variables.input;
 	assert.deepEqual(Object.keys(input).sort(), ['checkIn', 'checkOut', 'guests', 'paymentMethod', 'requestId', 'roomId', 'rooms'].sort());
 	assert.match(input.requestId, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i);
@@ -2857,6 +2861,7 @@ for (const mobile of [true, false]) {
 			);
 			await settle(); await settle();
 			await click('Select room');
+            assert.deepEqual(bookingAnalyticsEvents, mobile ? ['room_selected', 'booking_review_opened'] : ['room_selected']);
 			assert.ok(host.querySelector('.h-room-card--selected'));
 			assert.equal(!!document.querySelector('[role="dialog"]'), mobile);
 			if (mobile) {
@@ -2874,3 +2879,40 @@ for (const mobile of [true, false]) {
 		}
 	});
 }
+
+
+test('failed booking emits failure without success; retry reuses the request and records its real outcome', async () => {
+    let attempts = 0;
+    const operations = await mount(React.createElement(BookingDialog, {
+        hotel, room, stay, open: true, onClose() {}, onBooked() {},
+    }), operation => {
+        attempts++;
+        if (attempts === 1) throw new Error('private error details');
+        return { createBooking: base };
+    });
+    await click('Send booking request'); await settle();
+    assert.deepEqual(bookingAnalyticsEvents, ['booking_review_opened', 'booking_request_started', 'booking_request_failed']);
+    await click('Send booking request'); await settle();
+    assert.deepEqual(bookingAnalyticsEvents, ['booking_review_opened', 'booking_request_started', 'booking_request_failed', 'booking_request_started', 'booking_request_succeeded']);
+    assert.equal(operations[0].variables.input.requestId, operations[1].variables.input.requestId);
+});
+
+test('closing review and invalid selection do not report a submitted booking', async () => {
+    const operations = await mount(React.createElement(BookingDialog, {
+        hotel, room: { ...room, availableQuantity: 0 }, stay, open: true, onClose() {}, onBooked() {},
+    }), () => { throw new Error('No request expected'); });
+    await click('Send booking request');
+    await click('Keep exploring');
+    assert.deepEqual(bookingAnalyticsEvents, ['booking_review_opened', 'booking_validation_failed', 'booking_review_closed']);
+    assert.equal(operations.length, 0);
+});
+
+test('guest booking tracks the login requirement without a booking mutation', async () => {
+    const operations = await mount(React.createElement(BookingDialog, {
+        hotel, room, stay, open: true, onClose() {}, onBooked() {},
+    }), () => { throw new Error('No request expected'); });
+    await act(async () => userVar({ ...anonymousUser }));
+    await click('Log in to request');
+    assert.deepEqual(bookingAnalyticsEvents, ['booking_review_opened', 'booking_login_required']);
+    assert.equal(operations.length, 0);
+});

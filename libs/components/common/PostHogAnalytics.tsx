@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/router';
-import { analyticsConfig, analyticsPath } from '../../analytics/posthog';
+import type { PostHog } from 'posthog-js';
+import {
+	BOOKING_ANALYTICS_EVENT,
+	isBookingAnalyticsEvent,
+	analyticsConfig,
+	analyticsPath,
+} from '../../analytics/posthog';
 
 export default function PostHogAnalytics() {
 	const router = useRouter();
@@ -11,6 +17,26 @@ export default function PostHogAnalytics() {
 
 		let disposed = false;
 		let removeListener: (() => void) | undefined;
+		let readyClient: PostHog | undefined;
+		const queued: { event: string; path: string }[] = [];
+		const captureBooking = (event: string, path: string) => {
+			try {
+				readyClient?.capture(event, { $current_url: `${window.location.origin}${path}` });
+			} catch {
+				/* Optional analytics must never interrupt booking. */
+			}
+		};
+		const onBooking = (event: Event) => {
+			const name = (event as CustomEvent<unknown>).detail;
+			const path = analyticsPath(window.location.href);
+			if (!isBookingAnalyticsEvent(name) || !path) return;
+			if (readyClient) captureBooking(name, path);
+			else {
+				if (queued.length === 20) queued.shift();
+				queued.push({ event: name, path });
+			}
+		};
+		window.addEventListener(BOOKING_ANALYTICS_EVENT, onBooking);
 		// Load analytics after hydration. A blocked analytics service must not stop the site.
 		void import('posthog-js')
 			.then(({ default: posthog }) => {
@@ -19,7 +45,10 @@ export default function PostHogAnalytics() {
 					...analyticsConfig(window.location.origin, () => window.location.href),
 					api_host: host,
 					loaded: () => {
-						if (!disposed) capturePage(window.location.href);
+						if (disposed) return;
+						readyClient = posthog;
+						capturePage(window.location.href);
+						queued.splice(0).forEach(({ event, path }) => captureBooking(event, path));
 					},
 				});
 				function capturePage(url: string) {
@@ -36,6 +65,9 @@ export default function PostHogAnalytics() {
 		return () => {
 			disposed = true;
 			removeListener?.();
+			window.removeEventListener(BOOKING_ANALYTICS_EVENT, onBooking);
+			queued.length = 0;
+			readyClient = undefined;
 		};
 	}, [router.isReady, router.events]);
 	return null;

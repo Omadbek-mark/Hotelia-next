@@ -19,6 +19,7 @@ import {
 	SAVE_DETAIL_HOTEL,
 	UNSAVE_DETAIL_HOTEL,
 } from '../../../apollo/user/hotel-detail';
+import { captureBookingEvent } from '../../analytics/posthog';
 import { canSelectRoom, estimateStay, parseRoomSelection } from '../../booking/room-selection';
 import { searchLabels } from '../../search/hotel-search';
 import type { AvailableRoom, AvailableRooms, Comments, Hotel, Room, Rooms, StayInput } from '../../types/contracts';
@@ -437,6 +438,7 @@ export default function HotelDetail() {
 																aria-pressed={selected?._id === room._id}
 																onClick={() => {
 																	setSelectedId(room._id);
+																	captureBookingEvent('room_selected');
 																	// The mobile summary sits above the room list; show the
 																	// review dialog here instead of making guests find it.
 																	if (window.matchMedia('(max-width: 800px)').matches) setBookingOpen(true);
