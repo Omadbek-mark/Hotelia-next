@@ -1,8 +1,7 @@
 import { useHotelLocations } from '../../hooks/useHotelLocations';
 import { useHoteliaTranslation } from '../../hooks/useHoteliaTranslation';
 import AddIcon from '@mui/icons-material/Add';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
+import SearchIcon from '@mui/icons-material/Search';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline';
 import RemoveIcon from '@mui/icons-material/Remove';
@@ -11,6 +10,7 @@ import { useRouter } from 'next/router';
 import { FormEvent, useEffect, useState } from 'react';
 import type { HotelSearch } from '../../types/contracts';
 import { Button } from '../common/ui';
+import DateRangeField from './DateRangeField';
 
 function today() {
 	const date = new Date();
@@ -48,7 +48,7 @@ export default function SearchBar({
 	const submit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (pending) return;
-		// Native date controls may commit their change on blur. Read the submitted values directly.
+		// The date range field submits hidden checkIn/checkOut inputs; read what the form actually sends.
 		const fields = new FormData(event.currentTarget);
 		const arrival = String(fields.get('checkIn') || '');
 		const departure = String(fields.get('checkOut') || '');
@@ -81,13 +81,13 @@ export default function SearchBar({
 		<>
 			<form className="h-search" onSubmit={submit} aria-label={tr('Search stays')} aria-busy={pending}>
 				<div className="h-search-destination">
-					<label htmlFor="home-destination">{tr('Destination')}</label>
+					<label htmlFor="home-destination">{tr('Where')}</label>
 					<div>
 						<LocationOnOutlinedIcon fontSize="small" />
 						<input
 							id="home-destination"
 							list="hotelia-destination-options"
-							placeholder={tr('Tashkent, Almaty, or Bishkek')}
+							placeholder={tr('City, region or hotel')}
 							maxLength={100}
 							value={destination}
 							onChange={(event) => setDestination(event.target.value)}
@@ -95,36 +95,18 @@ export default function SearchBar({
 						<datalist id="hotelia-destination-options">{locations.map(({ city, country }) => <option key={city} value={city}>{tr(city)} · {tr(country)}</option>)}</datalist>
 					</div>
 				</div>
-				<fieldset className="h-search-dates">
-					<legend>{tr('Stay dates')}</legend>
-					<div>
-						<CalendarMonthOutlinedIcon fontSize="small" />
-						<input
-							aria-label={tr('Arrival')}
-							name="checkIn"
-							type="date"
-							min={today()}
-							value={checkIn}
-							onInput={(event) => setCheckIn(event.currentTarget.value)}
-							onChange={(event) => {
-								setCheckIn(event.target.value);
-								if (checkOut && event.target.value >= checkOut) setCheckOut('');
-							}}
-						/>
-						<span aria-hidden="true">—</span>
-						<input
-							aria-label={tr('Departure')}
-							name="checkOut"
-							type="date"
-							min={checkIn || today()}
-							value={checkOut}
-							onInput={(event) => setCheckOut(event.currentTarget.value)}
-							onChange={(event) => setCheckOut(event.target.value)}
-						/>
-					</div>
-				</fieldset>
+				<DateRangeField
+					className="h-search-dates"
+					checkIn={checkIn}
+					checkOut={checkOut}
+					min={today()}
+					onChange={(arrival, departure) => {
+						setCheckIn(arrival);
+						setCheckOut(departure);
+					}}
+				/>
 				<div className="h-search-occupancy">
-					<span>{tr('Occupancy')}</span>
+					<span>{tr('Guests')}</span>
 					<button
 						type="button"
 						onClick={(event) => setAnchor(event.currentTarget)}
@@ -141,9 +123,9 @@ export default function SearchBar({
 					color="secondary"
 					type="submit"
 					disabled={pending}
-					endIcon={<ArrowForwardIcon />}
+					startIcon={<SearchIcon />}
 				>
-					{tr(pending ? 'Opening…' : 'Search stays')}
+					{tr(pending ? 'Opening…' : 'Search')}
 				</Button>
 			</form>
 			<Popover

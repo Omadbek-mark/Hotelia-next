@@ -9,7 +9,7 @@ import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { Alert, IconButton } from '@mui/material';
 import { useRouter } from 'next/router';
-import React, { FormEvent, useRef, useState } from 'react';
+import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import { logIn, signUp } from '../../auth/index';
 import assets from '../../config/design-assets.json';
 import { MemberType } from '../../enums';
@@ -25,6 +25,13 @@ export default function Join() {
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState('');
 	const [input, setInput] = useState({ nick: '', password: '', email: '', phone: '', type: MemberType.USER });
+	// "Become a host" links open sign-up with the hotel owner role preselected; the user can still change it.
+	useEffect(() => {
+		if (router.isReady && router.query.as === 'host') {
+			setMode('signup');
+			setInput((previous) => ({ ...previous, type: MemberType.HOTEL_OWNER }));
+		}
+	}, [router.isReady, router.query.as]);
 	const signup = mode === 'signup';
 	const change = (key: keyof typeof input, value: string) => setInput((previous) => ({ ...previous, [key]: value }));
 	const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -233,7 +240,7 @@ export default function Join() {
 					<p className="h-auth-note">{tr('Your next chapter starts here.')}</p>
 				</div>
 				<div className="h-auth-photo">
-					<SiteImage src={assets.account} alt="A lantern-lit Korean courtyard at dusk" eager />
+					<SiteImage src={assets.account} alt="The old town of Bukhara at dusk" eager />
 					<span className="h-auth-photo-mark" aria-hidden="true" />
 					<span className="h-auth-location">
 						<WbTwilightOutlinedIcon fontSize="small" />

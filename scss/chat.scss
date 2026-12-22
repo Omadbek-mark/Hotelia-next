@@ -166,10 +166,11 @@
 	}
 }
 
-// Keep the launcher above the footer, with the panel constrained to the viewport.
+// Keep the launcher in the corner (clear of search forms and cards) and above the footer,
+// with the panel constrained to the viewport.
 .h-chat {
-	--chat-bottom: clamp(88px, 18vh, 144px);
-	right: clamp(20px, 8vw, 120px);
+	--chat-bottom: 24px;
+	right: 24px;
 	bottom: calc(max(var(--chat-bottom), var(--chat-footer-gap, 0px)) + env(safe-area-inset-bottom, 0px));
 	width: 56px;
 	font-family: var(--h-body);
@@ -436,5 +437,17 @@
 				visibility: hidden;
 			}
 		}
+	}
+}
+
+@media (max-width: 600px) {
+	.h-chat {
+		--chat-bottom: 16px;
+		right: 16px;
+	}
+	.h-chat .h-chat-toggle {
+		width: 52px;
+		min-width: 52px;
+		height: 52px;
 	}
 }

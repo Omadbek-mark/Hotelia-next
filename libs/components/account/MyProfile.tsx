@@ -1,6 +1,8 @@
 import { ProfileHotels, ProfileJournal } from '../member/ProfileContent';
 import { useMutation, useQuery, useReactiveVar } from '@apollo/client';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CloseIcon from '@mui/icons-material/Close';
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import { Alert, Dialog, DialogTitle, DialogContent, IconButton } from '@mui/material';
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
 import { userVar } from '../../../apollo/store';
@@ -13,6 +15,46 @@ import { applySessionMember } from '../../auth/index';
 import { profileError, profileUpdate } from '../../member/profile-update';
 import type { Member, MemberUpdate } from '../../types/contracts';
 import { Button, Chip, Field, SiteImage } from '../common/ui';
+
+/** Counts only fields the member can fill in the editor; it never claims anything the API does not store. */
+function ProfileStrength({ checks, onFinish }: { checks: { label: string; done: boolean }[]; onFinish: () => void }) {
+	const done = checks.filter((check) => check.done).length;
+	const percent = Math.round((done / checks.length) * 100);
+	return (
+		<aside className="h-profile-strength" aria-labelledby="profile-strength-title">
+			<div className="h-profile-strength-head">
+				<h2 id="profile-strength-title">Profile strength</h2>
+				<span>
+					{done} / {checks.length}
+				</span>
+			</div>
+			<div
+				className="h-profile-strength-bar"
+				role="progressbar"
+				aria-valuemin={0}
+				aria-valuemax={100}
+				aria-valuenow={percent}
+				aria-label={`Profile ${percent}% complete`}
+			>
+				<span style={{ width: `${percent}%` }} />
+			</div>
+			<p>{done === checks.length ? 'Your profile is complete.' : 'A complete profile helps travelers and hosts trust you.'}</p>
+			<ul>
+				{checks.map((check) => (
+					<li key={check.label} className={check.done ? 'is-done' : undefined}>
+						{check.done ? <CheckRoundedIcon fontSize="small" /> : <RadioButtonUncheckedIcon fontSize="small" />}
+						<span>{check.label}</span>
+					</li>
+				))}
+			</ul>
+			{done < checks.length && (
+				<Button variant="outlined" onClick={onFinish}>
+					Finish my profile
+				</Button>
+			)}
+		</aside>
+	);
+}
 
 export default function MyProfile(_props: any) {
 	const user = useReactiveVar(userVar);
@@ -67,50 +109,51 @@ export default function MyProfile(_props: any) {
 			savingRef.current = false;
 		}
 	};
+	const openEditor = () => {
+		setFeedback({ error: false, message: '' });
+		setEditing(true);
+	};
 	return (
 		<section className="h-profile">
 			<div className="h-page-heading">
 				<span className="h-eyebrow">Your account</span>
 				<h1>My profile</h1>
 			</div>
-			<div className="h-my-profile-overview">
-				<ProfileCard
-					member={{
-						...data?.getMember,
-						...user,
-						memberViews: data?.getMember.memberViews ?? user.memberViews,
-						memberLikes: data?.getMember.memberLikes ?? user.memberLikes,
-						memberFollowers: data?.getMember.memberFollowers ?? user.memberFollowers,
-						memberFollowings: data?.getMember.memberFollowings ?? user.memberFollowings,
-					}}
-					onEdit={() => {
-						setFeedback({ error: false, message: '' });
-						setEditing(true);
-					}}
-				/>
-				<div className="h-my-profile-note">
-					<span className="h-eyebrow">Your next chapter</span>
-					<h2>
-						A place in
-						<br />
-						the community.
-					</h2>
-					<p>Your stays, stories and people — all connected through your Hotelia profile.</p>
-					<Button variant="outlined" href="/hotel">
-						Discover stays ↗
-					</Button>
-				</div>
-			</div>
+			<ProfileCard
+				variant="cover"
+				member={{
+					...data?.getMember,
+					...user,
+					createdAt: data?.getMember.createdAt,
+					memberViews: data?.getMember.memberViews ?? user.memberViews,
+					memberLikes: data?.getMember.memberLikes ?? user.memberLikes,
+					memberFollowers: data?.getMember.memberFollowers ?? user.memberFollowers,
+					memberFollowings: data?.getMember.memberFollowings ?? user.memberFollowings,
+				}}
+				onEdit={openEditor}
+			/>
 			{feedback.message && !editing && (
 				<Alert severity={feedback.error ? 'error' : 'success'} className="h-form-feedback">
 					{feedback.message}
 				</Alert>
 			)}
-			<div className="h-my-profile-content">
-				{(user.memberType === 'HOTEL_OWNER' || user.memberType === 'ADMIN') && (
-					<ProfileHotels memberId={user._id} own />
-				)}
-				<ProfileJournal memberId={user._id} own />
+			<div className="h-my-profile-layout">
+				<div className="h-my-profile-content">
+					{(user.memberType === 'HOTEL_OWNER' || user.memberType === 'ADMIN') && (
+						<ProfileHotels memberId={user._id} own />
+					)}
+					<ProfileJournal memberId={user._id} own />
+				</div>
+				<ProfileStrength
+					checks={[
+						{ label: 'Profile photo', done: !!user.memberImage && !user.memberImage.includes('defaultUser') },
+						{ label: 'Full name', done: !!user.memberFullName?.trim() },
+						{ label: 'City or address', done: !!user.memberAddress?.trim() },
+						{ label: 'About you', done: !!user.memberDesc?.trim() },
+						{ label: 'Phone number', done: !!user.memberPhone?.trim() },
+					]}
+					onFinish={openEditor}
+				/>
 			</div>
 			<Dialog
 				open={editing}

@@ -67,22 +67,14 @@ export default function MemberProfile({ host = false }: { host?: boolean }) {
 			<Link className="h-text-link h-profile-back" href="/hotel-owner">
 				← Meet our hosts
 			</Link>
-			<div className="h-member-card-intro">
-				<ProfileCard member={member} heading />
-				<div>
-					<span className="h-eyebrow">{host ? 'The people behind the places' : 'The Hotelia community'}</span>
-					<h2>{host ? 'Warm welcomes.\nMemorable stays.' : 'Every journey\nbrings us closer.'}</h2>
-					<p>
-						Member since {new Date(member.createdAt).getFullYear()} · {member.memberArticles}{' '}
-						{member.memberArticles === 1 ? 'story' : 'stories'} shared
-					</p>
-					{host && (
-						<Button variant="outlined" href="#host-hotels">
-							View hotels ↘
-						</Button>
-					)}
+			<ProfileCard member={member} heading variant="postcard" />
+			{host && (
+				<div className="h-public-profile-jump">
+					<Button variant="outlined" href="#host-hotels">
+						View hotels ↘
+					</Button>
 				</div>
-			</div>
+			)}
 			{!host && (
 				<nav className="h-social-tabs" aria-label="Profile sections">
 					{[

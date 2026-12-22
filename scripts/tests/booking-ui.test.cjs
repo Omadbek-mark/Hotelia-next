@@ -474,7 +474,7 @@ const discoverySections = () =>
 		React.createElement(HotelSection, { title: 'Guest favorites', eyebrow: 'Stay', sort: 'MOST_LIKED' }),
 	);
 
-test('title hearts synchronize like/unlike counts across homepage sections and prevent repeat clicks', async () => {
+test('photo hearts synchronize saved state across homepage sections and prevent repeat clicks', async () => {
 	const operations = await mount(
 		discoverySections(),
 		(operation) => {
@@ -500,7 +500,7 @@ test('title hearts synchronize like/unlike counts across homepage sections and p
 		'/',
 	);
 	await settle();
-	assert.equal(document.querySelectorAll('.h-card-title-row .h-hotel-metrics').length, 2);
+	assert.equal(document.querySelectorAll('.h-hotel-card .h-card-photo .h-card-save').length, 2);
 	await act(async () => {
 		const button = document.querySelector('[aria-label="Save Seoul Courtyard"]');
 		button.click();
@@ -508,18 +508,16 @@ test('title hearts synchronize like/unlike counts across homepage sections and p
 	});
 	await settle();
 	assert.equal(operations.filter((op) => op.operationName === 'SaveCatalogHotel').length, 1);
-	assert.equal(document.querySelectorAll('.h-hotel-metrics .is-saved button[aria-pressed="true"]').length, 2);
-	assert.equal(document.querySelectorAll('[aria-label="77 likes"]').length, 2);
-	assert.equal(document.querySelectorAll('[aria-label="103 views"]').length, 2);
+	assert.equal(document.querySelectorAll('.h-card-save.is-saved[aria-pressed="true"]').length, 2);
 	await savePreview('hotel-like-synced-ui-test');
 	await act(async () => document.querySelectorAll('[aria-label="Unsave Seoul Courtyard"]')[1].click());
 	await settle();
-	assert.equal(document.querySelectorAll('.h-hotel-metrics .is-saved').length, 0);
-	assert.equal(document.querySelectorAll('[aria-label="76 likes"]').length, 2);
+	assert.equal(document.querySelectorAll('.h-card-save.is-saved').length, 0);
+	assert.equal(document.querySelectorAll('.h-card-save[aria-pressed="false"]').length, 2);
 	assert.equal(operations.filter((op) => op.operationName === 'UnsaveCatalogHotel').length, 1);
 });
 
-test('failed title like retains original counts and exposes a retryable error', async () => {
+test('failed photo heart keeps the unsaved state and exposes a retryable error', async () => {
 	await mount(
 		discoverySections(),
 		(operation) => {
@@ -539,8 +537,8 @@ test('failed title like retains original counts and exposes a retryable error', 
 	await settle();
 	await act(async () => document.querySelector('[aria-label="Save Seoul Courtyard"]').click());
 	await settle();
-	assert.equal(document.querySelectorAll('.h-hotel-metrics .is-saved').length, 0);
-	assert.equal(document.querySelectorAll('[aria-label="76 likes"]').length, 2);
+	assert.equal(document.querySelectorAll('.h-card-save.is-saved').length, 0);
+	assert.equal(document.querySelectorAll('.h-card-save[aria-pressed="false"]').length, 2);
 	assert.match(document.querySelector('[role="alert"]').textContent, /Please try again/);
 	assert.equal(document.querySelector('[aria-label="Save Seoul Courtyard"]').disabled, false);
 });
@@ -608,8 +606,7 @@ test('recent views save a hotel without removing history and invalidate saved co
 	await settle();
 	assert.ok(document.querySelector('[aria-label="Unsave Seoul Courtyard"]'));
 	const updatedCard = document.querySelector('.h-hotel-card');
-	assert.ok(updatedCard.querySelector('[aria-label="103 views"]'));
-	assert.ok(updatedCard.querySelector('[aria-label="1 likes"]'));
+	assert.ok(updatedCard.querySelector('.h-card-save.is-saved[aria-pressed="true"]'));
 	assert.equal(document.querySelectorAll('.h-hotel-card').length, 3);
 	assert.equal(operations.filter((op) => op.operationName === 'ViewedStays').length, 1);
 	assert.equal(client.cache.readQuery({ query: GET_SAVED_STAYS, variables: { input: { page: 2, limit: 6 } } }), null);
@@ -1660,6 +1657,42 @@ test('hotel availability form applies stay dates with the canonical hotelId', as
 	}
 });
 
+test('date range field picks arrival then departure, blocks past days and submits hidden form values', async () => {
+	const DateRangeField = require('../../libs/components/hotel/DateRangeField.tsx').default;
+	const changes = [];
+	function Harness() {
+		const [range, setRange] = React.useState(['', '']);
+		return React.createElement(
+			'form',
+			{},
+			React.createElement(DateRangeField, {
+				checkIn: range[0],
+				checkOut: range[1],
+				min: '2099-03-10',
+				onChange: (checkIn, checkOut) => {
+					changes.push([checkIn, checkOut]);
+					setRange([checkIn, checkOut]);
+				},
+			}),
+		);
+	}
+	await mount(React.createElement(Harness), () => {
+		throw Error('No query expected');
+	});
+	await act(async () => document.querySelector('.h-date-range-trigger').click());
+	const days = () => [...document.querySelectorAll('.h-calendar-day')];
+	assert.ok(days().find((day) => day.textContent === '9').disabled, 'days before min are disabled');
+	await act(async () => days().find((day) => day.textContent === '12' && !day.disabled).click());
+	await act(async () => days().find((day) => day.textContent === '15' && !day.disabled).click());
+	assert.deepEqual(changes, [
+		['2099-03-12', ''],
+		['2099-03-12', '2099-03-15'],
+	]);
+	assert.equal(document.querySelector('input[name="checkIn"]').value, '2099-03-12');
+	assert.equal(document.querySelector('input[name="checkOut"]').value, '2099-03-15');
+	assert.match(document.querySelector('.h-date-range-value').textContent, /3 nights/);
+});
+
 const SupportPage = require('../../libs/components/support/SupportPage.tsx').default;
 const Inquiries = require('../../libs/components/support/Inquiries.tsx').default;
 const NotificationsPanel = require('../../libs/components/support/Notifications.tsx').default;
@@ -2588,9 +2621,17 @@ for (const role of ['USER', 'HOTEL_OWNER', 'ADMIN']) {
 		);
 		await settle();
 		const card = document.querySelector('.h-person-card');
-		assert.equal(card.querySelectorAll('a').length, 0);
+		// The only link on the own cover card opens the public view; nothing links back to My profile.
+		const cardLinks = [...card.querySelectorAll('a')];
+		assert.equal(cardLinks.length, 1);
+		assert.match(cardLinks[0].textContent, /See public profile/);
+		assert.match(cardLinks[0].getAttribute('href'), role === 'HOTEL_OWNER' ? /^\/hotel-owner\/detail\?ownerId=/ : /^\/member\?memberId=/);
 		assert.match(card.textContent, /Edit profile/);
 		assert.match(card.querySelector('.h-person-stats').textContent, /37Views/);
+		// Profile strength counts editable fields only; a default avatar is not a profile photo.
+		const strength = document.querySelector('.h-profile-strength');
+		assert.match(strength.textContent, /\d \/ 5/);
+		assert.ok(![...strength.querySelectorAll('li.is-done')].some((item) => /Profile photo/.test(item.textContent)));
 		assert.equal(card.querySelector('.h-member-like').textContent, '9');
 		assert.match(document.querySelector('.h-my-profile-content').textContent, /My own story/);
 		assert.equal(document.querySelectorAll('.h-my-profile-content .h-hotel-card').length, role === 'USER' ? 0 : 1);

@@ -28,7 +28,7 @@ import BookingRequestDialog from '../booking/BookingRequestDialog';
 import PaymentMethodChoice from '../payment/PaymentMethodChoice';
 import PhotoGallery from '../common/PhotoGallery';
 import HotelMetrics from '../common/HotelMetrics';
-import { Button, Chip, EmptyState, Field, formatUsd, Pagination, SiteImage } from '../common/ui';
+import { Button, Chip, EmptyState, Field, formatUsd, MemberAvatar, Pagination, SiteImage } from '../common/ui';
 import PublicLayout from '../layout/PublicLayout';
 import HotelComments from './HotelComments';
 import StayAvailabilityForm from './StayAvailabilityForm';
@@ -298,9 +298,11 @@ export default function HotelDetail() {
 						</section>
 						{hotel.memberData && (
 							<section className="h-detail-host">
-								<SiteImage
-									src={hotel.memberData.memberImage || '/img/profile/defaultUser.svg'}
-									alt={hotel.memberData.memberNick}
+								<MemberAvatar
+									className="h-detail-host-avatar"
+									image={hotel.memberData.memberImage}
+									name={hotel.memberData.memberNick}
+									tone={1}
 								/>
 								<div>
 									<span className="h-eyebrow">Your host</span>

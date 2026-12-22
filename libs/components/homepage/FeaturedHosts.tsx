@@ -7,8 +7,15 @@ import { useHoteliaTranslation } from '../../hooks/useHoteliaTranslation';
 import { useViewerRefresh } from '../../hooks/useViewerRefresh';
 import { HotelOwnersInquiry, TotalCounter } from '../../types/contracts';
 import { Direction } from '../../enums';
-import { Button, EmptyState, SectionHeading, SiteImage } from '../common/ui';
+import { Button, EmptyState, MemberAvatar, SectionHeading } from '../common/ui';
 
+export const hostDirectoryInput: HotelOwnersInquiry = {
+	page: 1,
+	limit: 4,
+	sort: 'memberRank',
+	direction: Direction.DESC,
+	search: {},
+};
 export default function Hosts() {
 	const tr = useHoteliaTranslation();
 	const user = useReactiveVar(userVar);
@@ -16,7 +23,7 @@ export default function Hosts() {
 		{ getHotelOwners: { list: PublicProfile[]; metaCounter: TotalCounter[] } },
 		{ input: HotelOwnersInquiry }
 	>(GET_HOST_DIRECTORY, {
-		variables: { input: { page: 1, limit: 4, sort: 'memberRank', direction: Direction.DESC, search: {} } },
+		variables: { input: hostDirectoryInput },
 		notifyOnNetworkStatusChange: true,
 	});
 	useViewerRefresh(refetch, true);
@@ -51,14 +58,18 @@ export default function Hosts() {
 				/>
 			) : data?.getHotelOwners.list.length ? (
 				<div className="h-featured-host-grid">
-					{data.getHotelOwners.list.map((host) =>
-						host._id === user._id ? (
+					{data.getHotelOwners.list.map((host, index) => {
+						const name = host.memberFullName || host.memberNick;
+						const role = `${tr('Hotel owner')}${host.memberHotels > 0 ? ` · ${host.memberHotels} ${tr(host.memberHotels === 1 ? 'stay' : 'stays')}` : ''}`;
+						return host._id === user._id ? (
 							<div className="h-featured-host" key={host._id}>
-								<SiteImage src={host.memberImage || '/img/profile/defaultUser.svg'} alt={host.memberNick} />
-								<h3>
-									<Link href="/account?category=myProfile">{host.memberFullName || host.memberNick}</Link>
-								</h3>
-								<span>{tr('Hotel owner')} · You</span>
+								<MemberAvatar image={host.memberImage} name={name} tone={index} />
+								<span className="h-featured-host-copy">
+									<h3>
+										<Link href="/account?category=myProfile">{name}</Link>
+									</h3>
+									<small>{role} · {tr('You')}</small>
+								</span>
 							</div>
 						) : (
 							<Link
@@ -66,15 +77,28 @@ export default function Hosts() {
 								key={host._id}
 								href={{ pathname: '/hotel-owner/detail', query: { ownerId: host._id } }}
 							>
-								<SiteImage src={host.memberImage || '/img/profile/defaultUser.svg'} alt={host.memberNick} />
-								<h3>{host.memberFullName || host.memberNick}</h3>
-								<span>{tr('Hotel owner')}</span>
+								<MemberAvatar image={host.memberImage} name={name} tone={index} />
+								<span className="h-featured-host-copy">
+									<h3>{name}</h3>
+									<small>{role}</small>
+								</span>
 							</Link>
-						),
-					)}
+						);
+					})}
 				</div>
 			) : (
 				<EmptyState title="More hosts coming soon" />
+			)}
+			{!user._id && (
+				<div className="h-host-invite">
+					<div>
+						<strong>{tr('Run a boutique hotel or guest house?')}</strong>
+						<p>{tr('List it on Hotelia and welcome travelers from across the region.')}</p>
+					</div>
+					<Link className="h-host-invite-link" href={{ pathname: '/account/join', query: { as: 'host' } }}>
+						{tr('Become a host')}
+					</Link>
+				</div>
 			)}
 		</section>
 	);

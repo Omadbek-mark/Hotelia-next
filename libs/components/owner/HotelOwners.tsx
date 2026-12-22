@@ -101,8 +101,8 @@ export default function HotelOwners() {
 				/>
 			) : (
 				<div className="h-person-grid h-host-directory-grid">
-					{data.getHotelOwners.list.map((host) => (
-						<ProfileCard key={host._id} member={host} />
+					{data.getHotelOwners.list.map((host, index) => (
+						<ProfileCard key={host._id} member={host} tone={index} />
 					))}
 				</div>
 			)}

@@ -13,21 +13,25 @@ export default function PhotoGallery({ images, name }: { images: string[]; name:
 		setIndex((previous) => ((previous || 0) + direction + photos.length) % photos.length);
 	return (
 		<>
-			<div className={`h-detail-gallery ${photos.length === 1 ? 'h-detail-gallery--single' : ''}`}>
+			<div
+				className={`h-detail-gallery h-detail-gallery--count-${Math.min(photos.length, 5)} ${
+					photos.length === 1 ? 'h-detail-gallery--single' : ''
+				}`}
+			>
 				<button className="h-detail-main-photo" onClick={() => setIndex(0)} aria-label={`Open ${name} photo 1`}>
 					<SiteImage src={photos[0]} alt={`${name} · photo 1`} eager />
 				</button>
 				{photos.length > 1 && (
 					<div className="h-detail-thumbnails">
-						{photos.slice(1, 3).map((src, photo) => (
+						{photos.slice(1, 5).map((src, photo) => (
 							<button key={photo} onClick={() => setIndex(photo + 1)} aria-label={`Open ${name} photo ${photo + 2}`}>
-								<SiteImage src={src} alt={`${name} · photo ${photo + 2}`} eager />
+								<SiteImage src={src} alt={`${name} · photo ${photo + 2}`} />
 							</button>
 						))}
 					</div>
 				)}
 				<Button variant="outlined" className="h-all-photos" startIcon={<GridViewIcon />} onClick={() => setIndex(0)}>
-					View photos · {images.length}
+					Show all photos · {images.length}
 				</Button>
 			</div>
 			<Dialog

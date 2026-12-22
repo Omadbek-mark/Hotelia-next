@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { hotelLocalToday, parseRoomSelection } from '../../booking/room-selection';
 import type { StayInput } from '../../types/contracts';
 import { Button, Field } from '../common/ui';
+import DateRangeField from './DateRangeField';
 
 export default function StayAvailabilityForm({
 	hotelId,
@@ -64,27 +65,16 @@ export default function StayAvailabilityForm({
 		<form className="h-stay-form" id="stay-search" onSubmit={submit} aria-label="Check room availability">
 			<h2>Your stay</h2>
 			<div className="h-stay-fields">
-				<Field
-					label="Arrival"
-					name="checkIn"
-					type="date"
-					required
-					InputLabelProps={{ shrink: true }}
-					inputProps={{ min: hotelLocalToday(timezone) }}
-					value={arrival}
-					onInput={(event) => setArrival((event.target as HTMLInputElement).value)}
-					onChange={(event) => setArrival(event.target.value)}
-				/>
-				<Field
-					label="Departure"
-					name="checkOut"
-					type="date"
-					required
-					InputLabelProps={{ shrink: true }}
-					inputProps={{ min: arrival || hotelLocalToday(timezone) }}
-					value={departure}
-					onInput={(event) => setDeparture((event.target as HTMLInputElement).value)}
-					onChange={(event) => setDeparture(event.target.value)}
+				<DateRangeField
+					className="h-stay-dates"
+					label="Dates"
+					checkIn={arrival}
+					checkOut={departure}
+					min={hotelLocalToday(timezone)}
+					onChange={(checkIn, checkOut) => {
+						setArrival(checkIn);
+						setDeparture(checkOut);
+					}}
 				/>
 				<Field
 					label="Guests"
