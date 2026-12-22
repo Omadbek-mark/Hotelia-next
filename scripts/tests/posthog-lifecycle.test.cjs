@@ -25,7 +25,9 @@ const { createRoot } = require('react-dom/client');
 const { act } = require('react-dom/test-utils');
 const { RouterContext } = require('next/dist/shared/lib/router-context.shared-runtime');
 const Analytics = require('../../libs/components/common/PostHogAnalytics.tsx').default;
+const { captureBookingEvent } = require('../../libs/analytics/posthog.ts');
 const originalLoad = Module._load;
+let delayedReady, deferReady = false;
 const previousEnv = { ...process.env };
 let root,
 	host,
@@ -44,7 +46,8 @@ const router = {
 const sdk = {
 	init: (_token, config) => {
 		loaded++;
-		config.loaded();
+		if (deferReady) delayedReady = config.loaded;
+        else config.loaded();
 	},
 	capture: (name, props) => events.push({ name, props }),
 };
@@ -66,6 +69,8 @@ afterEach(async () => {
 	loaded = 0;
 	events = [];
 	listeners.clear();
+    deferReady = false; delayedReady = undefined;
+    dom.reconfigure({ url: 'https://hotelia.uz/' });
 	for (const key of ['NODE_ENV', 'NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN', 'NEXT_PUBLIC_POSTHOG_HOST']) {
 		if (previousEnv[key] === undefined) delete process.env[key];
 		else process.env[key] = previousEnv[key];
@@ -99,4 +104,34 @@ test('development remains disabled even with project configuration', async () =>
 	process.env.NEXT_PUBLIC_POSTHOG_HOST = 'https://us.i.posthog.com';
 	await mount();
 	assert.equal(loaded, 0);
+});
+
+
+test('booking events wait for SDK readiness, contain no payload and stop after unmount', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = 'phc_test';
+    process.env.NEXT_PUBLIC_POSTHOG_HOST = 'https://us.i.posthog.com';
+    dom.reconfigure({ url: 'https://hotelia.uz/hotel/detail?hotelId=private&checkIn=2027-01-01' });
+    deferReady = true;
+    await mount();
+    captureBookingEvent('room_selected');
+    captureBookingEvent('booking_review_opened');
+    assert.equal(events.length, 0);
+    delayedReady();
+    assert.deepEqual(events.map(event => event.name), ['$pageview', 'room_selected', 'booking_review_opened']);
+    assert.deepEqual(events[1].props, { $current_url: 'https://hotelia.uz/hotel/detail' });
+    await act(async () => root.unmount()); root = null;
+    captureBookingEvent('booking_review_closed');
+    assert.equal(events.length, 3);
+});
+
+test('analytics capture failures never interrupt a booking action', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = 'phc_test';
+    process.env.NEXT_PUBLIC_POSTHOG_HOST = 'https://us.i.posthog.com';
+    await mount();
+    const original = sdk.capture;
+    sdk.capture = () => { throw new Error('blocked analytics'); };
+    try { assert.doesNotThrow(() => captureBookingEvent('booking_request_started')); }
+    finally { sdk.capture = original; }
 });

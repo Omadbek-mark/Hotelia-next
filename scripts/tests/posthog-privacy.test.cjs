@@ -60,3 +60,21 @@ test('private route events and unexpected automatic capture are blocked', () => 
 	}
 	assert.equal(publicConfig.before_send({ event: '$pageview', properties: { $current_url: '/account' } }), null);
 });
+
+
+test('booking events accept only hotel detail and discard business data', () => {
+    const config = analyticsConfig('https://hotelia.uz', () => 'https://hotelia.uz/kr/hotel/detail?hotelId=private');
+    const result = config.before_send({ event: 'booking_request_failed', properties: {
+        $current_url: 'https://hotelia.uz/kr/hotel/detail?email=secret#token',
+        distinct_id: 'anonymous-id', $session_id: 'anonymous-session',
+        email: 'private@example.com', memberId: 'private', bookingId: 'private',
+        checkIn: '2027-01-01', error: 'private message', $set: { phone: 'private' },
+    } });
+    assert.deepEqual(result.properties, {
+        $current_url: 'https://hotelia.uz/kr/hotel/detail', $pathname: '/kr/hotel/detail',
+        distinct_id: 'anonymous-id', $session_id: 'anonymous-session',
+    });
+    assert.equal(config.before_send({ event: 'unexpected_booking_event', properties: { $current_url: '/hotel/detail' } }), null);
+    const outside = analyticsConfig('https://hotelia.uz', () => 'https://hotelia.uz/');
+    assert.equal(outside.before_send({ event: 'booking_request_started', properties: { $current_url: '/hotel/detail' } }), null);
+});

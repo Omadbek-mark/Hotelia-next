@@ -3,10 +3,11 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import CloseIcon from '@mui/icons-material/Close';
 import { Alert, Dialog, DialogContent, DialogTitle, IconButton } from '@mui/material';
 import { useRouter } from 'next/router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { userVar } from '../../../apollo/store';
 import { CREATE_STAY_BOOKING } from '../../../apollo/user/bookings';
 import { bookingError, bookingRequester, tripDate } from '../../booking/booking-request';
+import { captureBookingEvent } from '../../analytics/posthog';
 import { canSelectRoom, estimateStay, parseRoomSelection } from '../../booking/room-selection';
 import type { AvailableRoom, Booking, Hotel, StayInput } from '../../types/contracts';
 import { Button, Chip, formatUsd } from '../common/ui';
@@ -34,6 +35,11 @@ export default function BookingRequestDialog({
 		[error, setError] = useState(''),
 		[receipt, setReceipt] = useState<Booking>();
 	const guard = useRef(false);
+	const reviewWasOpen = useRef(false);
+	useEffect(() => {
+		if (open && !reviewWasOpen.current) captureBookingEvent('booking_review_opened');
+		reviewWasOpen.current = open;
+	}, [open]);
 	const member = useRef(user._id);
 	member.current = user._id;
 	const parsed = parseRoomSelection(
@@ -50,6 +56,7 @@ export default function BookingRequestDialog({
 	const request = async () => {
 		if (guard.current || receipt) return;
 		if (!user._id) {
+			captureBookingEvent('booking_login_required');
 			const referrer = new URL(router.asPath, 'http://hotelia.local');
 			referrer.searchParams.set('selectedRoom', room._id);
 			await router.push({
@@ -59,6 +66,7 @@ export default function BookingRequestDialog({
 			return;
 		}
 		if (parsed.error || !canSelectRoom(room, stay)) {
+			captureBookingEvent('booking_validation_failed');
 			setError(parsed.error || 'Refresh availability and choose an available room.');
 			return;
 		}
@@ -66,6 +74,7 @@ export default function BookingRequestDialog({
 		setPending(true);
 		setError('');
 		const memberId = user._id;
+		captureBookingEvent('booking_request_started');
 		try {
 			const booking = await bookingRequester().request(memberId, { ...stay, roomId: room._id }, async (input) => {
 				const result = await client.mutate<{ createBooking: Booking }>({
@@ -77,9 +86,13 @@ export default function BookingRequestDialog({
 			});
 			if (member.current !== memberId) return;
 			setReceipt(booking);
+			captureBookingEvent('booking_request_succeeded');
 			client.cache.evict({ id: 'ROOT_QUERY', fieldName: 'getMyBookings' });
 		} catch (failure) {
-			if (member.current === memberId) setError(bookingError(failure));
+			if (member.current === memberId) {
+				captureBookingEvent('booking_request_failed');
+				setError(bookingError(failure));
+			}
 		} finally {
 			guard.current = false;
 			setPending(false);
@@ -88,6 +101,7 @@ export default function BookingRequestDialog({
 	const close = () => {
 		if (pending) return;
 		if (receipt) onBooked();
+		else captureBookingEvent('booking_review_closed');
 		onClose();
 	};
 	return (

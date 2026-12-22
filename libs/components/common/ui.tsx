@@ -179,6 +179,32 @@ export function SiteImage({
 	);
 }
 
+const monogramTones = ['clay', 'forest', 'sand', 'slate'];
+
+/** A member's own photo, or their initial in brand colours when they have not uploaded one. */
+export function MemberAvatar({
+	image,
+	name,
+	tone = 0,
+	className = '',
+}: {
+	image?: string | null;
+	name: string;
+	tone?: number;
+	className?: string;
+}) {
+	return image && !image.includes('defaultUser') ? (
+		<SiteImage className={`h-host-avatar ${className}`} src={image} alt="" />
+	) : (
+		<span
+			className={`h-host-avatar h-host-monogram h-host-monogram--${monogramTones[tone % 4]} ${className}`}
+			aria-hidden="true"
+		>
+			{name.trim().charAt(0).toUpperCase()}
+		</span>
+	);
+}
+
 export const formatUsd = (value: number) =>
 	new Intl.NumberFormat('en-US', {
 		style: 'currency',

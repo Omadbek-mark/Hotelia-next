@@ -434,3 +434,15 @@
 	.h-city-hidden { display: none; }
 	.h-city-selection { display: block; font-size: 10px; line-height: 1.5; color: var(--h-clay); margin-top: 8px; }
 }
+
+// Redesign: the catalog search uses the same type sizes as the home search panel.
+.h-catalog-intro .h-search {
+	input,
+	.h-search-occupancy > button,
+	.h-date-range-value {
+		font-size: 15px;
+	}
+	.h-search-submit {
+		font-size: 15px;
+	}
+}

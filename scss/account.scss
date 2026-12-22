@@ -333,26 +333,7 @@
 .h-profile {
 	max-width: none;
 }
-.h-my-profile-overview {
-	display: grid;
-	grid-template-columns: minmax(280px, 380px) 1fr;
-	gap: 40px;
-	align-items: center;
-	margin-bottom: 24px;
-}
-.h-my-profile-note {
-	h2 {
-		font: 400 clamp(32px, 3vw, 46px) / 1.15 var(--h-heading);
-		color: var(--h-forest);
-		margin: 12px 0 20px;
-	}
-	p {
-		font-size: 14px;
-		color: var(--h-muted);
-		margin-bottom: 24px;
-		max-width: 270px;
-	}
-}
+
 .h-edit-profile-dialog {
 	form {
 		background: #fff;
@@ -367,18 +348,7 @@
 		margin-bottom: 16px;
 	}
 }
-@media (max-width: 1050px) {
-	.h-my-profile-overview {
-		grid-template-columns: 1fr;
-		gap: 28px;
-	}
-	.h-my-profile-overview .h-person-card {
-		max-width: 400px;
-	}
-	.h-my-profile-note {
-		display: none;
-	}
-}
+
 @media (max-width: 600px) {
 	.h-edit-profile-dialog .MuiDialog-paper {
 		margin: 12px;
@@ -765,5 +735,93 @@
 	.h-auth-location {
 		right: 18px;
 		font-size: 10px;
+	}
+}
+
+// My profile: content beside a profile-strength checklist.
+.h-my-profile-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 300px;
+	gap: 32px;
+	align-items: start;
+	margin-top: 32px;
+}
+.h-my-profile-content > .h-profile-section:first-child {
+	margin-top: 0;
+}
+.h-profile-strength {
+	position: sticky;
+	top: 112px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 24px;
+	border-radius: 20px;
+	background: var(--h-paper);
+	border: 1px solid var(--h-line);
+	h2 {
+		margin: 0;
+		font: 400 24px var(--h-heading);
+	}
+	p {
+		margin: 0;
+		font-size: 14px;
+		color: var(--h-muted);
+	}
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	li {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-size: 15px;
+		font-weight: 600;
+		svg {
+			color: var(--h-clay);
+		}
+		&.is-done {
+			font-weight: 400;
+			color: var(--h-muted);
+			text-decoration: line-through;
+			svg {
+				color: var(--h-forest);
+			}
+		}
+	}
+	.h-button.MuiButton-root {
+		min-height: 44px;
+		border-radius: 999px;
+	}
+}
+.h-profile-strength-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	font-weight: 700;
+}
+.h-profile-strength-bar {
+	height: 8px;
+	border-radius: 999px;
+	background: #efe9df;
+	overflow: hidden;
+	span {
+		display: block;
+		height: 100%;
+		background: var(--h-forest);
+	}
+}
+@media (max-width: 1000px) {
+	.h-my-profile-layout {
+		grid-template-columns: 1fr;
+	}
+	.h-profile-strength {
+		position: static;
+		order: -1;
 	}
 }

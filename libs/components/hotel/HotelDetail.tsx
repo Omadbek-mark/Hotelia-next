@@ -19,6 +19,7 @@ import {
 	SAVE_DETAIL_HOTEL,
 	UNSAVE_DETAIL_HOTEL,
 } from '../../../apollo/user/hotel-detail';
+import { captureBookingEvent } from '../../analytics/posthog';
 import { canSelectRoom, estimateStay, parseRoomSelection } from '../../booking/room-selection';
 import { searchLabels } from '../../search/hotel-search';
 import type { AvailableRoom, AvailableRooms, Comments, Hotel, Room, Rooms, StayInput } from '../../types/contracts';
@@ -27,7 +28,7 @@ import BookingRequestDialog from '../booking/BookingRequestDialog';
 import PaymentMethodChoice from '../payment/PaymentMethodChoice';
 import PhotoGallery from '../common/PhotoGallery';
 import HotelMetrics from '../common/HotelMetrics';
-import { Button, Chip, EmptyState, Field, formatUsd, Pagination, SiteImage } from '../common/ui';
+import { Button, Chip, EmptyState, Field, formatUsd, MemberAvatar, Pagination, SiteImage } from '../common/ui';
 import PublicLayout from '../layout/PublicLayout';
 import HotelComments from './HotelComments';
 import StayAvailabilityForm from './StayAvailabilityForm';
@@ -297,9 +298,11 @@ export default function HotelDetail() {
 						</section>
 						{hotel.memberData && (
 							<section className="h-detail-host">
-								<SiteImage
-									src={hotel.memberData.memberImage || '/img/profile/defaultUser.svg'}
-									alt={hotel.memberData.memberNick}
+								<MemberAvatar
+									className="h-detail-host-avatar"
+									image={hotel.memberData.memberImage}
+									name={hotel.memberData.memberNick}
+									tone={1}
 								/>
 								<div>
 									<span className="h-eyebrow">Your host</span>
@@ -437,6 +440,7 @@ export default function HotelDetail() {
 																aria-pressed={selected?._id === room._id}
 																onClick={() => {
 																	setSelectedId(room._id);
+																	captureBookingEvent('room_selected');
 																	// The mobile summary sits above the room list; show the
 																	// review dialog here instead of making guests find it.
 																	if (window.matchMedia('(max-width: 800px)').matches) setBookingOpen(true);
